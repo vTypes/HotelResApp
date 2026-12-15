@@ -1,12 +1,9 @@
-package hotelRes;
-
-import model.IRoom;
-import model.RoomType;
+package model;
 
 public class Room implements IRoom {
-    private String roomNumber;
-    private Double price;
-    private RoomType roomType;
+    private final String roomNumber;
+    private final Double price;
+    private final RoomType roomType;
 
     public Room(String roomNumber, Double price, RoomType roomType) {
         this.roomNumber = roomNumber;
@@ -36,6 +33,6 @@ public class Room implements IRoom {
 
     @Override
     public String toString() {
-        return "Room Number: " + roomNumber + " " + roomType + " Room Price: $" + price;
+        return "Room Number: " + roomNumber + ", Type: " + roomType + " Room Price: $" + (price == 0 ? "Free" : "$" + price);
     }
 }
