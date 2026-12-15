@@ -1,22 +1,22 @@
 package service;
 
-import java.util.*;
-import model.Customer;
+
 import model.IRoom;
 import model.Reservation;
+import model.Customer;
+import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 
 public class ReservationService {
-    // Singleton instance
     private static ReservationService instance = null;
-
-    // Collections to store rooms and reservations
     private final Map<String, IRoom> rooms = new HashMap<>();
-    private final List<Reservation> reservations = new ArrayList<>();
+    private final Set<Reservation> reservations = new HashSet<>();
 
-    // Private constructor for singleton pattern
+    // Singleton instance
     private ReservationService() {}
 
-    // Method to get the singleton instance of ReservationService
     public static ReservationService getInstance() {
         if (instance == null) {
             instance = new ReservationService();
@@ -24,41 +24,28 @@ public class ReservationService {
         return instance;
     }
 
-    // Add a room to the system, ensuring no duplicate room numbers
+    // Method to add a room
     public void addRoom(IRoom room) {
-        if (rooms.containsKey(room.getRoomNumber())) {
-            System.out.println("Error: A room with this number already exists.");
-        } else {
-            rooms.put(room.getRoomNumber(), room);
-            System.out.println("Room " + room.getRoomNumber() + " added successfully.");
-        }
+        rooms.put(room.getRoomNumber(), room);
     }
 
-    // Get a room by its room number
-    public IRoom getRoom(String roomId) {
-        return rooms.get(roomId);
-    }
-
-    // Reserve a room for a customer
+    // Method to reserve a room
     public Reservation reserveRoom(Customer customer, IRoom room, Date checkInDate, Date checkOutDate) {
-        Reservation reservation = new Reservation(customer, room, checkInDate, checkOutDate);
-        reservations.add(reservation);
-        return reservation;
-    }
-
-    // Find available rooms for a given date range
-    public Collection<IRoom> findRooms(Date checkInDate, Date checkOutDate) {
-        List<IRoom> availableRooms = new ArrayList<>(rooms.values());
-
+        // Check if the room is available for the given date range
         for (Reservation reservation : reservations) {
-            if (!(checkOutDate.before(reservation.getCheckInDate()) || checkInDate.after(reservation.getCheckOutDate()))) {
-                availableRooms.remove(reservation.getRoom());
+            if (reservation.getRoom().equals(room) &&
+                    !(checkOutDate.before(reservation.getCheckInDate()) || checkInDate.after(reservation.getCheckOutDate()))) {
+                System.out.println("Room is already booked for the selected date range.");
+                return null;
             }
         }
-        return availableRooms;
-    }
 
-    // Get all reservations made by a specific customer
+        // Create the reservation
+        Reservation newReservation = new Reservation(customer, room, checkInDate, checkOutDate);
+        reservations.add(newReservation); // Add the reservation to the Set
+        return newReservation;
+    }
+    // Method to retrieve all reservations made by a specific customer
     public Collection<Reservation> getCustomerReservation(Customer customer) {
         List<Reservation> customerReservations = new ArrayList<>();
 
@@ -69,11 +56,40 @@ public class ReservationService {
         }
         return customerReservations;
     }
+    // Method to retrieve all reservations
+    public Collection<Reservation> getAllReservations() {
+        return reservations;
+    }
 
-    // Print all reservations
+    // Method to print all reservations
     public void printAllReservation() {
-        for (Reservation reservation : reservations) {
-            System.out.println(reservation);
+        if (reservations.isEmpty()) {
+            System.out.println("No reservations available.");
+        } else {
+            for (Reservation reservation : reservations) {
+                System.out.println(reservation);
+            }
         }
+    }
+
+    // Method to get a room by room number
+    public IRoom getRoom(String roomId) {
+        return rooms.get(roomId);  // 'rooms' is the HashMap storing all rooms with room number as key
+    }
+    // Method to retrieve all rooms
+    public Collection<IRoom> getAllRooms() {
+        return rooms.values();  // Return all the room objects as a collection
+    }
+
+    // Method to find rooms available for a given date range
+    public Collection<IRoom> findRooms(Date checkInDate, Date checkOutDate) {
+        List<IRoom> availableRooms = new ArrayList<>(rooms.values());
+
+        for (Reservation reservation : reservations) {
+            if (!(checkOutDate.before(reservation.getCheckInDate()) || checkInDate.after(reservation.getCheckOutDate()))) {
+                availableRooms.remove(reservation.getRoom());
+            }
+        }
+        return availableRooms;
     }
 }

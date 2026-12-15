@@ -1,14 +1,12 @@
 package hotelRes;
+import model.*;
 import service.CustomerService;
 import service.ReservationService;
-import model.IRoom;
-import model.FreeRoom;
-import model.RoomType;
-import model.Customer;
 
 import java.text.SimpleDateFormat;
 import java.util.Collection;
 import java.util.Date;
+import java.text.ParseException;
 import java.util.Calendar;
 import java.util.Scanner;
 
@@ -52,6 +50,16 @@ public class MainApp {
                 default:
                     System.out.println("Invalid option, please try again.");
             }
+        }
+    }
+
+    private static Date parseDate(String dateString) {
+        SimpleDateFormat dateFormat = new SimpleDateFormat("MM/dd/yyyy");
+        try {
+            return dateFormat.parse(dateString);
+        } catch (ParseException e) {
+            System.out.println("Invalid date format. Please enter the date in MM/dd/yyyy format.");
+            return null; // Return null if parsing fails
         }
     }
 
@@ -133,15 +141,28 @@ public class MainApp {
     }
 
     private static void createAccount() {
-        System.out.println("Enter first name:");
-        String firstName = scanner.nextLine();
-        System.out.println("Enter last name:");
-        String lastName = scanner.nextLine();
-        System.out.println("Enter email:");
-        String email = scanner.nextLine();
+        boolean accountCreated = false;
 
-        customerService.addCustomer(email, firstName, lastName);
-        System.out.println("Customer account created successfully.");
+        while (!accountCreated) {
+            try {
+                System.out.println("Enter first name:");
+                String firstName = scanner.nextLine();
+                System.out.println("Enter last name:");
+                String lastName = scanner.nextLine();
+                System.out.println("Enter email:");
+                String email = scanner.nextLine();
+
+                // Attempt to add the customer using the CustomerService
+                customerService.addCustomer(email, firstName, lastName);
+                System.out.println("Customer account created successfully.");
+                accountCreated = true; // Exit the loop if the account is created successfully
+
+            } catch (IllegalArgumentException e) {
+                // Catch the exception and display an error message without crashing
+                System.out.println("Error: " + e.getMessage());
+                System.out.println("Please try entering your information again.");
+            }
+        }
     }
 
     private static void adminMenu() {
@@ -188,11 +209,30 @@ public class MainApp {
     private static void addRoom() {
         System.out.println("Enter room number:");
         String roomNumber = scanner.nextLine();
-        System.out.println("Enter price per night (enter 0 if free room):");
-        Double price = Double.parseDouble(scanner.nextLine());
-        System.out.println("Enter room type (SINGLE/DOUBLE):");
-        RoomType roomType = RoomType.valueOf(scanner.nextLine().toUpperCase());
 
+        // Loop until a valid price is entered
+        Double price = null;
+        while (price == null) {
+            System.out.println("Enter price per night (enter 0 if free room):");
+            try {
+                price = Double.parseDouble(scanner.nextLine()); // Attempt to parse the price
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid input. Please enter a valid numeric value for the price.");
+            }
+        }
+
+        // Loop until a valid room type is entered
+        RoomType roomType = null;
+        while (roomType == null) {
+            System.out.println("Enter room type (SINGLE/DOUBLE):");
+            try {
+                roomType = RoomType.valueOf(scanner.nextLine().trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                System.out.println("Invalid room type. Please enter SINGLE or DOUBLE.");
+            }
+        }
+
+        // Create the room based on whether it's a free room or a paid room
         IRoom room;
         if (price == 0.0) {
             room = new FreeRoom(roomNumber, roomType);
@@ -201,14 +241,17 @@ public class MainApp {
         }
 
         reservationService.addRoom(room);
+        System.out.println("Room added successfully.");
     }
-
     private static Date[] getCheckInCheckOutDates() {
         SimpleDateFormat dateFormat = new SimpleDateFormat("MM/dd/yyyy");
+        Calendar calendar = Calendar.getInstance();
+
         try {
             // Get the current date
             Date currentDate = new Date();
 
+            // Prompt for check-in date
             System.out.println("Enter check-in date (MM/dd/yyyy):");
             Date checkIn = dateFormat.parse(scanner.nextLine());
 
@@ -218,6 +261,15 @@ public class MainApp {
                 return null;
             }
 
+            // Set the check-in time to 3 PM (15:00)
+            calendar.setTime(checkIn);
+            calendar.set(Calendar.HOUR_OF_DAY, 15);
+            calendar.set(Calendar.MINUTE, 0);
+            calendar.set(Calendar.SECOND, 0);
+            calendar.set(Calendar.MILLISECOND, 0);
+            checkIn = calendar.getTime();
+
+            // Prompt for check-out date
             System.out.println("Enter check-out date (MM/dd/yyyy):");
             Date checkOut = dateFormat.parse(scanner.nextLine());
 
@@ -227,10 +279,74 @@ public class MainApp {
                 return null;
             }
 
+            // Set the check-out time to 11 AM (11:00)
+            calendar.setTime(checkOut);
+            calendar.set(Calendar.HOUR_OF_DAY, 11);
+            calendar.set(Calendar.MINUTE, 0);
+            calendar.set(Calendar.SECOND, 0);
+            calendar.set(Calendar.MILLISECOND, 0);
+            checkOut = calendar.getTime();
+
             return new Date[]{checkIn, checkOut};
         } catch (Exception e) {
             System.out.println("Invalid date format. Please try again.");
             return null;
+        }
+    }
+
+    private static void reserveRoom() {
+        System.out.println("Enter check-in date (MM/dd/yyyy):");
+        Date checkInDate = parseDate(scanner.nextLine());
+        if (checkInDate == null) {
+            System.out.println("Reservation failed due to invalid check-in date.");
+            return;
+        }
+
+        System.out.println("Enter check-out date (MM/dd/yyyy):");
+        Date checkOutDate = parseDate(scanner.nextLine());
+        if (checkOutDate == null) {
+            System.out.println("Reservation failed due to invalid check-out date.");
+            return;
+        }
+
+
+        Collection<IRoom> availableRooms = reservationService.findRooms(checkInDate, checkOutDate);
+        if (availableRooms.isEmpty()) {
+            System.out.println("No rooms available for the selected dates.");
+            return;
+        }
+
+        System.out.println("Available Rooms:");
+        for (IRoom room : availableRooms) {
+            System.out.println(room.getRoomNumber() + " - " + room.getRoomType() + ", $" + room.getRoomPrice() + " per night");
+        }
+
+        System.out.println("Would you like to book a room? (y/n)");
+        if (scanner.nextLine().trim().equalsIgnoreCase("y")) {
+            System.out.println("Enter your email:");
+            String email = scanner.nextLine();
+            Customer customer = customerService.getCustomer(email);
+
+            if (customer == null) {
+                System.out.println("Customer not found. Please create an account first.");
+                return;
+            }
+
+            System.out.println("What room number would you like to reserve?");
+            String roomNumber = scanner.nextLine();
+            IRoom selectedRoom = reservationService.getRoom(roomNumber);
+
+            if (selectedRoom == null) {
+                System.out.println("Invalid room number.");
+                return;
+            }
+
+            // Attempt to reserve the room
+            Reservation reservation = reservationService.reserveRoom(customer, selectedRoom, checkInDate, checkOutDate);
+
+            if (reservation != null) {
+                System.out.println("Room " + selectedRoom.getRoomNumber() + " reserved successfully for " + customer.getFirstName());
+            }
         }
     }
 
